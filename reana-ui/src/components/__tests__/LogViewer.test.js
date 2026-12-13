@@ -53,10 +53,7 @@ function renderLogViewer(
   logs = "first\r\nsecond\n\nfourth\n",
 ) {
   return render(
-    <MemoryRouter
-      initialEntries={[initialEntry]}
-      future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
-    >
+    <MemoryRouter initialEntries={[initialEntry]}>
       <LogViewer logs={logs} />
       <CurrentLocation />
     </MemoryRouter>,

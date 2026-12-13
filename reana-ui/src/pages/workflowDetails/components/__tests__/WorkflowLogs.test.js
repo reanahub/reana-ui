@@ -130,10 +130,7 @@ const SERVICE_STATE = {
 function renderJobLogs(entry) {
   const workflow = { id: WORKFLOW_ID, status: "finished", services: [] };
   return render(
-    <MemoryRouter
-      initialEntries={[entry]}
-      future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
-    >
+    <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route
           path="/workflows/:id/:tab/:job?"
@@ -156,10 +153,7 @@ function renderServiceLogs(entry) {
     services: ["dask"],
   };
   return render(
-    <MemoryRouter
-      initialEntries={[entry]}
-      future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
-    >
+    <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route
           path="/workflows/:id/:tab/:job?"

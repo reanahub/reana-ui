@@ -13,21 +13,10 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 
 import { useWorkflowListQuery } from "./useWorkflowListQuery";
 
-const routerFutureFlags = {
-  v7_relativeSplatPath: true,
-  v7_startTransition: true,
-};
-
-const wrapper = ({ children }) => (
-  <MemoryRouter future={routerFutureFlags}>{children}</MemoryRouter>
-);
+const wrapper = ({ children }) => <MemoryRouter>{children}</MemoryRouter>;
 const wrapperWithEntry = (entry) =>
   function Wrapper({ children }) {
-    return (
-      <MemoryRouter future={routerFutureFlags} initialEntries={[entry]}>
-        {children}
-      </MemoryRouter>
-    );
+    return <MemoryRouter initialEntries={[entry]}>{children}</MemoryRouter>;
   };
 
 const renderWithLocation = (entry) =>

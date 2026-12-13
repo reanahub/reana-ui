@@ -39,11 +39,6 @@ jest.mock("./components/WorkflowList", () => () => (
   <div data-testid="workflow-list" />
 ));
 
-const routerFutureFlags = {
-  v7_relativeSplatPath: true,
-  v7_startTransition: true,
-};
-
 // CRA forces `resetMocks: true`, so implementations are set per test.
 beforeEach(() => {
   fetchWorkflows.mockReturnValue({ type: "TEST_NOOP" });
@@ -95,11 +90,7 @@ function setup({ entries, index = entries.length - 1 }) {
   const renderPage = () =>
     render(
       <Provider store={store}>
-        <MemoryRouter
-          future={routerFutureFlags}
-          initialEntries={entries}
-          initialIndex={index}
-        >
+        <MemoryRouter initialEntries={entries} initialIndex={index}>
           <RouterProbe />
           <WorkflowListPage />
         </MemoryRouter>

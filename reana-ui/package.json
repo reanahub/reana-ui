@@ -17,7 +17,7 @@
     "react-dom": "^18.3.0",
     "react-minimal-pie-chart": "^8.0.1",
     "react-redux": "^8.1.3",
-    "react-router-dom": "^6.17.0",
+    "react-router-dom": "^7.18.3",
     "react-scripts": "^5.0.0",
     "react-semantic-ui-datepickers": "^2.17.2",
     "redux": "^4.0.4",
@@ -81,6 +81,9 @@
     "typescript": "4.9.5"
   },
   "jest": {
+    "moduleNameMapper": {
+      "^react-router/dom$": "<rootDir>/node_modules/react-router/dist/development/dom-export.js"
+    },
     "transformIgnorePatterns": [
       "node_modules/(?!axios)/"
     ]
