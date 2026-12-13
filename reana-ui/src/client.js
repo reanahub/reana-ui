@@ -62,10 +62,14 @@ export const WORKFLOW_RETENTION_RULES_URL = (id) =>
   `${api}/api/workflows/${id}/retention_rules`;
 export const WORKFLOW_FILES_URL = (id, params) =>
   `${api}/api/workflows/${id}/workspace?${stringifyQueryParams(params)}`;
+// Encode each part of a workspace path, so that characters such as "?" or "#"
+// in file names do not change the meaning of the URL.
+const encodeWorkspacePath = (path) =>
+  path.split("/").map(encodeURIComponent).join("/");
 export const WORKFLOW_FILE_URL = (id, filename, preview = true) =>
-  `${api}/api/workflows/${id}/workspace/${filename}?${stringifyQueryParams(
-    preview,
-  )}`;
+  `${api}/api/workflows/${id}/workspace/${encodeWorkspacePath(
+    filename,
+  )}?${stringifyQueryParams(preview)}`;
 export const WORKFLOW_SET_STATUS_URL = (id, status) =>
   `${api}/api/workflows/${id}/status?${stringifyQueryParams(status)}`;
 export const WORKFLOW_SHARE_STATUS_URL = (id) =>

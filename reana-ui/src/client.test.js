@@ -11,6 +11,7 @@ import axios from "axios";
 import client, {
   INTERACTIVE_SESSION_URL,
   USER_INFO_URL,
+  WORKFLOW_FILE_URL,
   WORKFLOW_UNSHARE_URL,
   isSessionExpiredError,
 } from "~/client";
@@ -153,4 +154,22 @@ test("sends the unshare email as a query parameter", async () => {
       data: null,
     }),
   );
+});
+
+test.each([
+  ["results.txt", "results.txt"],
+  ["results?.txt", "results%3F.txt"],
+  ["run #1.txt", "run%20%231.txt"],
+  ["100% done.txt", "100%25%20done.txt"],
+  ["my results/run 2?.csv", "my%20results/run%202%3F.csv"],
+])("encodes the workspace file name %s in its URL", (fileName, encoded) => {
+  const url = new URL(
+    WORKFLOW_FILE_URL("wf-uuid", fileName, { preview: true }),
+    "https://reana.example.org",
+  );
+  expect(
+    url.pathname.endsWith(`/api/workflows/wf-uuid/workspace/${encoded}`),
+  ).toBe(true);
+  expect(url.search).toBe("?preview=true");
+  expect(url.hash).toBe("");
 });
