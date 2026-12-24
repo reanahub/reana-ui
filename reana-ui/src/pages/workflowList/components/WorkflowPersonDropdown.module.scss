@@ -1,0 +1,83 @@
+/*
+  This file is part of REANA.
+  Copyright (C) 2026 CERN.
+
+  REANA is free software; you can redistribute it and/or modify it
+  under the terms of the MIT License; see LICENSE file for more details.
+*/
+
+@import "@palette";
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  min-width: 0;
+  padding: 0 0.7em;
+  border: 1px solid darken($sepia, 4%);
+  border-radius: 0.35em;
+  background: white;
+  color: $raven;
+
+  &:hover {
+    border-color: rgba($dark-blue, 0.3);
+  }
+
+  &:focus-within {
+    border-color: rgba($dark-blue, 0.45);
+    box-shadow: 0 0 0 2px rgba($dark-blue, 0.06);
+  }
+
+  input {
+    width: 100%;
+    min-width: 0;
+    padding: 0.65em 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 500;
+    text-overflow: ellipsis;
+
+    &::placeholder {
+      color: inherit;
+      opacity: 1;
+    }
+  }
+
+  :global(.icon) {
+    flex-shrink: 0;
+    width: auto;
+    height: auto;
+    margin: 0;
+    pointer-events: none;
+  }
+}
+
+.menu {
+  z-index: 2000;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid darken($sepia, 4%);
+  border-radius: 0.35em;
+  background: white;
+  box-shadow: 0 5px 18px rgba($dark-blue, 0.12);
+  color: $raven;
+
+  > div {
+    padding: 0.65em 0.7em;
+    overflow-wrap: anywhere;
+  }
+
+  [role="option"] {
+    cursor: pointer;
+  }
+
+  .active,
+  [aria-selected="true"] {
+    background: rgba($dark-blue, 0.08);
+    color: $dark-blue;
+  }
+}
