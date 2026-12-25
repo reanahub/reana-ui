@@ -70,8 +70,7 @@ export default function WorkflowDetails() {
     client
       .getClusterInfo()
       .then((res) => {
-        const raw = res?.data?.dask_enabled?.value;
-        setDaskEnabled(raw?.toLowerCase() === "true");
+        setDaskEnabled(res?.data?.dask_enabled?.value === true);
       })
       .catch(() => setDaskEnabled(false));
   }, []);
