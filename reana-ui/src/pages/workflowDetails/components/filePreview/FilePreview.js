@@ -108,6 +108,37 @@ function PDFPreview({ fileName, url }) {
   );
 }
 
+/**
+ * Catch errors thrown while rendering a file preview, so that a broken preview
+ * shows a message inside the modal instead of unmounting the whole page.
+ */
+class PreviewErrorBoundary extends Component {
+  state = { error: null };
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  componentDidCatch(error, info) {
+    console.error("File preview failed", error, info.componentStack);
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <Modal.Content>
+          <Message
+            icon="exclamation triangle"
+            content="An error occurred while displaying the file preview. Please use the download button."
+            warning
+          />
+        </Modal.Content>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const PREVIEW_MIME_PREFIX_WHITELIST = {
   "image/": ImagePreview,
   "text/html": HTMLPreview,
