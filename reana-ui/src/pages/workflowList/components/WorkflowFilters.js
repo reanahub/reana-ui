@@ -12,10 +12,11 @@ import _ from "lodash";
 import PropTypes from "prop-types";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Dropdown, Icon } from "semantic-ui-react";
+import { Icon } from "semantic-ui-react";
 
 import { fetchUsersYouSharedWith } from "~/actions";
 import { getUsersSharedWithYou, getUsersYouSharedWith } from "~/selectors";
+import WorkflowPersonDropdown from "./WorkflowPersonDropdown";
 import WorkflowRefinementMenu from "./WorkflowRefinementMenu";
 import WorkflowStatusFilter from "./WorkflowStatusFilter";
 import styles from "./WorkflowFilters.module.scss";
@@ -111,7 +112,6 @@ export default function WorkflowFilters({
   hasActiveFilters,
   clearFilters,
 }) {
-  const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const dispatch = useDispatch();
   const usersSharedWithYou = useSelector(getUsersSharedWithYou, _.isEqual);
   const usersYouSharedWith = useSelector(getUsersYouSharedWith, _.isEqual);
@@ -127,10 +127,6 @@ export default function WorkflowFilters({
     }
   }, [dispatch, showsRecipients]);
 
-  useEffect(() => {
-    setUserDropdownOpen(false);
-  }, [category, ownedBy, sharedWith]);
-
   const sharedByUserOptions = useMemo(
     () => toUserOptions(usersSharedWithYou, ownedBy),
     [usersSharedWithYou, ownedBy],
@@ -142,11 +138,7 @@ export default function WorkflowFilters({
   );
 
   return (
-    <aside
-      className={`${styles.sidebar} ${
-        userDropdownOpen ? styles.userDropdownOpen : ""
-      }`}
-    >
+    <aside className={styles.sidebar}>
       <div className={styles.sidebarHeader}>
         <h2 className={styles.sidebarTitle}>Filters</h2>
         <button
@@ -187,19 +179,11 @@ export default function WorkflowFilters({
           {showsRecipients && (
             <div className={styles.contextualDropdown}>
               <label className={styles.dropdownLabel}>Shared with</label>
-              <Dropdown
-                fluid
-                selection
-                compact
-                search
-                scrolling
+              <WorkflowPersonDropdown
                 options={sharedWithUserOptions}
                 value={sharedWith}
-                onChange={(_, { value }) => setSharing(undefined, value)}
-                onOpen={() => setUserDropdownOpen(true)}
-                onClose={() => setUserDropdownOpen(false)}
-                className={styles.personDropdown}
-                aria-label="Filter by person the workflow was shared with"
+                onChange={(value) => setSharing(undefined, value)}
+                ariaLabel="Filter by person the workflow was shared with"
               />
             </div>
           )}
@@ -208,19 +192,11 @@ export default function WorkflowFilters({
 
       {category === "shared-with-me" && (
         <FilterSection title="Shared by" active={ownedBy !== "anybody"}>
-          <Dropdown
-            fluid
-            selection
-            compact
-            search
-            scrolling
+          <WorkflowPersonDropdown
             options={sharedByUserOptions}
             value={ownedBy || "anybody"}
-            onChange={(_, { value }) => setSharing(value, undefined)}
-            onOpen={() => setUserDropdownOpen(true)}
-            onClose={() => setUserDropdownOpen(false)}
-            className={styles.personDropdown}
-            aria-label="Filter by person who shared the workflow"
+            onChange={(value) => setSharing(value, undefined)}
+            ariaLabel="Filter by person who shared the workflow"
           />
         </FilterSection>
       )}

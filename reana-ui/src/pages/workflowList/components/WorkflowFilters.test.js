@@ -141,30 +141,34 @@ test("shows only the sharer selector in the shared-with-you tab", () => {
   ).not.toBeInTheDocument();
 });
 
-test("allows an open user dropdown to overflow the scrolling sidebar", () => {
-  render(
-    <WorkflowFilters
-      {...defaultProps}
-      category="shared-with-me"
-      ownedBy="anybody"
-    />,
-  );
+test.each([
+  ["mine", "Filter by person the workflow was shared with"],
+  ["shared-with-me", "Filter by person who shared the workflow"],
+])(
+  "keeps the scrolled %s sidebar stable while its person menu is open",
+  (category, label) => {
+    render(
+      <WorkflowFilters
+        {...defaultProps}
+        category={category}
+        ownedBy="anybody"
+        sharedWith="anybody"
+      />,
+    );
+    const dropdown = screen.getByRole("combobox", { name: label });
+    const sidebar = dropdown.closest("aside");
+    fireEvent.scroll(sidebar, { target: { scrollTop: 120 } });
 
-  const sidebar = screen
-    .getByLabelText("Filter by person who shared the workflow")
-    .closest("aside");
-  const dropdown = screen.getByLabelText(
-    "Filter by person who shared the workflow",
-  );
+    fireEvent.click(dropdown);
+    const menu = screen.getByRole("listbox");
+    expect(sidebar).not.toContainElement(menu);
+    expect(sidebar.scrollTop).toBe(120);
 
-  expect(sidebar).not.toHaveClass("userDropdownOpen");
-
-  fireEvent.click(dropdown);
-  expect(sidebar).toHaveClass("userDropdownOpen");
-
-  fireEvent.keyDown(dropdown, { key: "Escape" });
-  expect(sidebar).not.toHaveClass("userDropdownOpen");
-});
+    fireEvent.keyDown(dropdown, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(sidebar.scrollTop).toBe(120);
+  },
+);
 
 test("fetches the recipient list once per shared mode, not per recipient", () => {
   const { rerender } = render(
@@ -188,5 +192,5 @@ test("keeps a selected person visible when it is missing from the fetched list",
 
   expect(
     screen.getByLabelText("Filter by person the workflow was shared with"),
-  ).toHaveTextContent("revoked@example.org");
+  ).toHaveValue("revoked@example.org");
 });
