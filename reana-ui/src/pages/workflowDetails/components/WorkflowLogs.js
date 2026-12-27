@@ -44,6 +44,33 @@ EngineLogs.propTypes = {
   workflowStatus: PropTypes.string.isRequired,
 };
 
+function componentName(component) {
+  return component?.component ?? component?.pod ?? null;
+}
+
+// Identify a service component in the URL by its name, falling back to its pod
+// name, and to its pod UID or its position when several components share the
+// name, such as a scheduler that was replaced, or when it has none.
+export function componentId(components, index) {
+  const name = componentName(components[index]);
+  const isUnique =
+    name !== null &&
+    components.filter((component) => componentName(component) === name)
+      .length === 1;
+  return isUnique ? name : (components[index]?.pod_uid ?? String(index + 1));
+}
+
+// Find the component of a URL, accepting the name of components that share it
+// for links written before they were told apart.
+export function findComponentIndex(components, param) {
+  const index = components.findIndex(
+    (_, i) => componentId(components, i) === param,
+  );
+  return index >= 0
+    ? index
+    : components.findIndex((component) => componentName(component) === param);
+}
+
 // The ui currently handles only Dask service logs, but this component can be extended to handle other services in the future.
 // UI design should be changed to allow for multiple services to be displayed at once if another service is introduced.
 function ServiceLogs({ isDask, components, workflowStatus }) {
@@ -67,10 +94,16 @@ function ServiceLogs({ isDask, components, workflowStatus }) {
       return;
     }
     if (componentFromPath) {
-      const idx = components.findIndex(
-        (c) => c && c.component === componentFromPath,
-      );
+      const idx = findComponentIndex(components, componentFromPath);
       if (idx >= 0) {
+        const canonicalId = componentId(components, idx);
+        if (canonicalId !== componentFromPath) {
+          navigate(
+            `${serviceLogsPath}/${encodeURIComponent(canonicalId)}${hash}`,
+            { replace: true },
+          );
+          return;
+        }
         if (String(idx) !== selectedComponentIndex) {
           setSelectedComponentIndex(String(idx));
         }
@@ -79,7 +112,7 @@ function ServiceLogs({ isDask, components, workflowStatus }) {
     }
     // Standardize URL to first component when missing/invalid
     navigate(
-      `${serviceLogsPath}/${encodeURIComponent(components[0].component)}${hash}`,
+      `${serviceLogsPath}/${encodeURIComponent(componentId(components, 0))}${hash}`,
       { replace: true },
     );
   }, [
@@ -128,7 +161,7 @@ function ServiceLogs({ isDask, components, workflowStatus }) {
 
   const dropdownOptions = components.map((component, index) => ({
     key: String(index),
-    text: component.component,
+    text: component?.component ?? component?.pod ?? "unknown",
     icon: {
       name: "dot circle outline",
       size: "small",
@@ -152,13 +185,10 @@ function ServiceLogs({ isDask, components, workflowStatus }) {
             value={selectedComponentIndex}
             onChange={(_, { value }) => {
               setSelectedComponentIndex(value);
-              const componentName = components?.[value]?.component;
-              if (componentName) {
-                navigate(
-                  `${serviceLogsPath}/${encodeURIComponent(componentName)}`,
-                  { replace: false },
-                );
-              }
+              const selectedId = componentId(components, Number(value));
+              navigate(`${serviceLogsPath}/${encodeURIComponent(selectedId)}`, {
+                replace: false,
+              });
             }}
             className={styles.dropdown}
           />
@@ -183,76 +213,64 @@ function ServiceLogs({ isDask, components, workflowStatus }) {
 
 ServiceLogs.propTypes = {
   isDask: PropTypes.bool.isRequired,
-  components: PropTypes.array.isRequired,
+  components: PropTypes.arrayOf(
+    PropTypes.shape({
+      component: PropTypes.string,
+      pod: PropTypes.string,
+      pod_uid: PropTypes.string,
+      content: PropTypes.string,
+    }),
+  ).isRequired,
   workflowStatus: PropTypes.string.isRequired,
 };
+
+/**
+ * Find the job selected by the `:job` URL segment. Links select jobs by their
+ * UUID; older links selected them by their backend job ID, which may be
+ * missing or repeated, so fall back to the first job carrying it.
+ */
+export function findJob(jobs, jobParam) {
+  if (!jobParam) return undefined;
+  return (
+    jobs.find((job) => job.id === jobParam) ??
+    jobs.find((job) => job.backend_job_id === jobParam)
+  );
+}
 
 function JobLogs({ logs }) {
   const { id: workflowId, job: jobFromPath } = useParams();
   const navigate = useNavigate();
   const { hash } = useLocation();
+  const jobLogsPath = `/workflows/${workflowId}/job-logs`;
 
-  // Standardize selector: path /workflows/:id/job-logs/:job where :job = backend_job_id
-  const urlBackendId = jobFromPath || undefined;
+  // Pick a reasonable default job
+  const defaultJob =
+    logs.find((job) => job.status === "failed") ??
+    logs.find((job) => job.status === "running") ??
+    logs.at(-1);
+  const jobFromUrl = findJob(logs, jobFromPath);
+  const log = jobFromUrl ?? defaultJob;
 
-  // Pick a reasonable default backend job id
-  const allJobs = Object.values(logs);
-  const defaultBackendId =
-    allJobs.find((l) => l.status === "failed")?.backend_job_id ||
-    allJobs.find((l) => l.status === "running")?.backend_job_id ||
-    allJobs.at(-1)?.backend_job_id;
-
-  const [selectedJobId, setSelectedJobId] = useState(
-    urlBackendId || defaultBackendId,
-  );
-
-  // If URL changes externally, reflect in state
+  // Keep the URL on the job UUID: rewrite links selecting a job by its
+  // backend job ID, and send unknown jobs to the default one.
   useEffect(() => {
-    const nextId = jobFromPath || undefined;
-    if (!nextId) return;
-    const exists = allJobs.some((l) => l.backend_job_id === nextId);
-    if (exists && nextId !== selectedJobId) {
-      setSelectedJobId(nextId);
+    if (!jobFromPath || !logs.length) return;
+    const target = jobFromUrl ?? defaultJob;
+    if (target.id !== jobFromPath) {
+      navigate(`${jobLogsPath}/${target.id}${hash}`, { replace: true });
     }
-  }, [jobFromPath, selectedJobId, allJobs]);
+  }, [jobFromPath, jobFromUrl, defaultJob, logs, jobLogsPath, hash, navigate]);
 
-  // If job is invalid, navigate to a safe fallback to prevent crashing
-  useEffect(() => {
-    if (!allJobs.length) return; // nothing to validate yet
-    const backendIds = allJobs.map((l) => l.backend_job_id).filter(Boolean);
-    const invalidParam = urlBackendId && !backendIds.includes(urlBackendId);
-    if (invalidParam) {
-      const base = `/workflows/${workflowId}/job-logs`;
-      const fallback = defaultBackendId || null;
-      const target = fallback ? `${base}/${fallback}${hash}` : `${base}${hash}`;
-      navigate(target, { replace: true });
-    }
-  }, [urlBackendId, allJobs, defaultBackendId, workflowId, hash, navigate]);
-
-  // Ensure selectedJobId always matches an existing job
-  useEffect(() => {
-    const found = Object.values(logs).find(
-      (l) => l.backend_job_id === selectedJobId,
-    );
-    if (!found) {
-      setSelectedJobId(defaultBackendId);
-    }
-  }, [logs, selectedJobId, defaultBackendId]);
-
-  const steps = Object.entries(logs).map(([id, log]) => ({
-    key: log.backend_job_id,
-    text: log.job_name || log.backend_job_id,
+  const steps = logs.map((job) => ({
+    key: job.id,
+    text: job.job_name ?? job.id,
     icon: {
       name: "dot circle outline",
       size: "small",
-      color: statusMapping[log.status].color,
+      color: statusMapping[job.status]?.color,
     },
-    value: log.backend_job_id,
+    value: job.id,
   }));
-
-  const log = Object.values(logs).find(
-    (l) => l.backend_job_id === selectedJobId,
-  );
 
   return (
     <>
@@ -266,67 +284,74 @@ function JobLogs({ logs }) {
             search
             selection
             options={steps}
-            value={selectedJobId}
+            value={log?.id}
             onChange={(_, { value }) => {
-              setSelectedJobId(value);
-              // Build new path with backend_job_id as a part of the URL
-              const base = `/workflows/${workflowId}/job-logs`;
-              const path = value ? `${base}/${value}` : base;
+              // Build new path with the job UUID as a part of the URL
+              const path = value ? `${jobLogsPath}/${value}` : jobLogsPath;
               navigate(path, { replace: false });
             }}
             className={styles.dropdown}
           />
         </div>
-        {!log && allJobs.length > 0 && (
-          <Message
-            icon="info circle"
-            content="Selected job was not found. Showing the default job."
-            info
-          />
-        )}
         {log && (
           <div className={styles["step-tags"]}>
-            <Label basic color={statusMapping[log.status].color}>
+            <Label basic color={statusMapping[log.status]?.color}>
               {log.status}
               {log.duration && (
                 <span className={styles["step-duration"]}>
                   {" "}
-                  {statusMapping[log.status].preposition} {log.duration}
+                  {statusMapping[log.status]?.preposition} {log.duration}
                 </span>
               )}
             </Label>
-            <Label>
-              <Icon name="cloud" />
-              {log.compute_backend}
-            </Label>
-            <TooltipIfTruncated tooltip={log.docker_img}>
-              <Label className={styles.long}>
-                <Icon name="docker" />
-                {log.docker_img}
+            {log.compute_backend && (
+              <Label>
+                <Icon name="cloud" />
+                {log.compute_backend}
               </Label>
-            </TooltipIfTruncated>
-            <TooltipIfTruncated tooltip={log.cmd}>
-              <Label className={styles.long}>
-                <Icon name="dollar" />
-                {log.cmd}
-              </Label>
-            </TooltipIfTruncated>
+            )}
+            {log.docker_img && (
+              <TooltipIfTruncated tooltip={log.docker_img}>
+                <Label className={styles.long}>
+                  <Icon name="docker" />
+                  {log.docker_img}
+                </Label>
+              </TooltipIfTruncated>
+            )}
+            {log.cmd && (
+              <TooltipIfTruncated tooltip={log.cmd}>
+                <Label className={styles.long}>
+                  <Icon name="dollar" />
+                  {log.cmd}
+                </Label>
+              </TooltipIfTruncated>
+            )}
           </div>
         )}
       </section>
       {log && (
-        <LogViewer
-          key={log.backend_job_id}
-          logs={log.logs}
-          className={styles.logs}
-        />
+        <LogViewer key={log.id} logs={log.logs ?? ""} className={styles.logs} />
       )}
     </>
   );
 }
 
+const jobLogPropType = PropTypes.shape({
+  id: PropTypes.string.isRequired,
+  job_name: PropTypes.string,
+  status: PropTypes.string.isRequired,
+  compute_backend: PropTypes.string,
+  backend_job_id: PropTypes.string,
+  docker_img: PropTypes.string,
+  cmd: PropTypes.string,
+  logs: PropTypes.string,
+  started_at: PropTypes.string,
+  finished_at: PropTypes.string,
+  duration: PropTypes.string,
+});
+
 JobLogs.propTypes = {
-  logs: PropTypes.object.isRequired,
+  logs: PropTypes.arrayOf(jobLogPropType).isRequired,
 };
 
 export default function WorkflowLogs({
@@ -336,11 +361,10 @@ export default function WorkflowLogs({
 }) {
   const dispatch = useDispatch();
   const loading = useSelector(loadingDetails);
-  const {
-    engineLogs = "",
-    jobLogs = {},
-    serviceLogs = {},
-  } = useSelector(getWorkflowLogs(workflow.id));
+  const logs = useSelector(getWorkflowLogs(workflow.id));
+  const engineLogs = logs.engineLogs ?? "";
+  const jobLogs = logs.jobLogs ?? [];
+  const serviceLogs = logs.serviceLogs ?? {};
 
   useEffect(() => {
     dispatch(fetchWorkflowLogs(workflow.id));
@@ -354,11 +378,7 @@ export default function WorkflowLogs({
     <ServiceLogs
       isDask={workflow.services.length > 0}
       workflowStatus={workflow.status}
-      components={
-        Object.keys(serviceLogs).length === 0
-          ? []
-          : Object.values(serviceLogs)[0]
-      }
+      components={Object.values(serviceLogs)[0] ?? []}
     />
   ) : (
     <JobLogs logs={jobLogs} />

@@ -14,6 +14,7 @@ import {
   getDocsPageURL,
   getDuration,
   getMimeType,
+  parseLogs,
   parseWorkflowDates,
 } from "~/util";
 
@@ -172,3 +173,108 @@ test.each([null, undefined, ""])(
     expect(getDocsPageURL(docsURL, "getting-started/")).toBeNull();
   },
 );
+
+function makeJob(overrides) {
+  return {
+    id: "job-uuid",
+    job_name: null,
+    status: "finished",
+    compute_backend: null,
+    backend_job_id: null,
+    docker_img: null,
+    cmd: null,
+    logs: null,
+    started_at: null,
+    finished_at: null,
+    ...overrides,
+  };
+}
+
+describe("parseLogs", () => {
+  test("reads the logs object without decoding a JSON string", () => {
+    const parseSpy = jest.spyOn(JSON, "parse");
+    const logs = {
+      workflow_logs: "engine output",
+      job_logs: [makeJob({ id: "job-1", logs: "job output" })],
+      service_logs: {
+        dask: [{ component: "scheduler", pod: null, content: "dask" }],
+      },
+      engine_specific: null,
+    };
+
+    const parsed = parseLogs(logs);
+
+    expect(parseSpy).not.toHaveBeenCalled();
+    parseSpy.mockRestore();
+    expect(parsed.engineLogs).toBe("engine output");
+    expect(parsed.jobLogs).toHaveLength(1);
+    expect(parsed.jobLogs[0]).toMatchObject({
+      id: "job-1",
+      logs: "job output",
+    });
+    expect(parsed.serviceLogs).toBe(logs.service_logs);
+  });
+
+  test("keeps the order of the job list", () => {
+    const parsed = parseLogs({
+      workflow_logs: null,
+      job_logs: [
+        makeJob({ id: "c", job_name: "zeta" }),
+        makeJob({ id: "a", job_name: "alpha" }),
+        makeJob({ id: "b", job_name: "mu" }),
+      ],
+      service_logs: {},
+      engine_specific: null,
+    });
+
+    expect(parsed.jobLogs.map((job) => job.id)).toEqual(["c", "a", "b"]);
+  });
+
+  test("replaces missing collections and engine logs with empty values", () => {
+    expect(
+      parseLogs({
+        workflow_logs: null,
+        job_logs: null,
+        service_logs: null,
+        engine_specific: null,
+      }),
+    ).toEqual({ engineLogs: "", jobLogs: [], serviceLogs: {} });
+    expect(parseLogs(undefined)).toEqual({
+      engineLogs: "",
+      jobLogs: [],
+      serviceLogs: {},
+    });
+  });
+
+  test("computes job durations, hides them for stopped jobs and keeps unknown fields", () => {
+    const jobs = [
+      makeJob({
+        id: "finished",
+        started_at: "2026-12-01T13:11:12",
+        finished_at: "2026-12-01T13:12:40",
+        new_server_field: "kept",
+      }),
+      makeJob({
+        id: "stopped",
+        status: "stopped",
+        started_at: "2026-12-01T13:11:12",
+        finished_at: "2026-12-01T13:12:40",
+      }),
+      makeJob({ id: "queued", status: "queued" }),
+    ];
+
+    const parsed = parseLogs({
+      workflow_logs: "",
+      job_logs: jobs,
+      service_logs: {},
+      engine_specific: null,
+    });
+
+    expect(parsed.jobLogs[0].duration).toBe("1 min 28 sec");
+    expect(parsed.jobLogs[0].new_server_field).toBe("kept");
+    expect(parsed.jobLogs[1].duration).toBeNull();
+    expect(parsed.jobLogs[2].duration).toBeNull();
+    // The reply itself is left untouched.
+    expect(jobs[0]).not.toHaveProperty("duration");
+  });
+});

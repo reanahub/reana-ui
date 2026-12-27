@@ -266,25 +266,30 @@ export function parseWorkflowDates(workflow) {
 
 /**
  * Parses workflow logs.
+ *
+ * The server replies with an object whose `job_logs` is a list of jobs
+ * ordered by creation time. Missing values are `null`, so fall back to empty
+ * values here, and keep any job fields added by newer servers.
  */
 export function parseLogs(logs) {
-  const parsedLogs = JSON.parse(logs);
+  const {
+    workflow_logs: engineLogs,
+    job_logs: jobLogs,
+    service_logs: serviceLogs,
+  } = logs ?? {};
 
-  for (let job of Object.values(parsedLogs.job_logs)) {
-    if (job.status === "stopped") {
-      // Hide the duration of the job, because in the job object
-      // there is no info about when the job (or the workflow) was stopped.
-      job.duration = null;
-    } else {
-      job.duration = formatDuration(
-        getDuration(job.started_at, job.finished_at),
-      );
-    }
-  }
   return {
-    jobLogs: parsedLogs.job_logs,
-    engineLogs: parsedLogs.workflow_logs,
-    serviceLogs: parsedLogs.service_logs,
+    jobLogs: (jobLogs ?? []).map((job) => ({
+      ...job,
+      // Hide the duration of stopped jobs, because the job object does not
+      // tell when the job (or the workflow) was stopped.
+      duration:
+        job.status === "stopped"
+          ? null
+          : formatDuration(getDuration(job.started_at, job.finished_at)),
+    })),
+    engineLogs: engineLogs ?? "",
+    serviceLogs: serviceLogs ?? {},
   };
 }
 

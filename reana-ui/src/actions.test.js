@@ -18,6 +18,8 @@ import {
   USER_SIGNOUT,
   userSignout,
   WORKFLOW_LIST_REFRESH,
+  WORKFLOW_LOGS_RECEIVED,
+  fetchWorkflowLogs,
   loadUser,
   loadGitlabWebhookTokenStatus,
   openInteractiveSession,
@@ -224,3 +226,52 @@ test.each([
     });
   },
 );
+
+test("stores the structured workflow logs of the reply", async () => {
+  const job = {
+    id: "3c1d7e2a-5b8f-4a6e-9d0c-1f2e3a4b5c6d",
+    job_name: "gendata",
+    status: "stopped",
+    compute_backend: null,
+    backend_job_id: null,
+    docker_img: null,
+    cmd: null,
+    logs: "",
+    started_at: null,
+    finished_at: null,
+  };
+  jest.spyOn(client, "getWorkflowLogs").mockResolvedValue({
+    data: {
+      workflow_id: "workflow-id",
+      workflow_name: "mytest.1",
+      page: 1,
+      size: null,
+      total: 1,
+      has_next: false,
+      has_prev: false,
+      logs: {
+        workflow_logs: null,
+        job_logs: [job],
+        service_logs: {},
+        engine_specific: null,
+      },
+    },
+  });
+  const dispatch = jest.fn();
+  const getStore = () => ({ details: { details: {} } });
+
+  await fetchWorkflowLogs("workflow-id", { showLoader: false })(
+    dispatch,
+    getStore,
+  );
+
+  expect(dispatch).toHaveBeenCalledWith({
+    type: WORKFLOW_LOGS_RECEIVED,
+    id: "workflow-id",
+    logs: {
+      engineLogs: "",
+      jobLogs: [{ ...job, duration: null }],
+      serviceLogs: {},
+    },
+  });
+});
