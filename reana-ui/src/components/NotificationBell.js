@@ -12,12 +12,13 @@ import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { Popup, Icon, List } from "semantic-ui-react";
 
-import { getUserQuota } from "~/selectors";
+import { getConfig, getUserQuota } from "~/selectors";
 import { getQuotaNotifications } from "~/pages/profile/components/Quota";
 
 export default function NotificationBell() {
+  const { quotaEnabled } = useSelector(getConfig);
   const quota = useSelector(getUserQuota);
-  const notifications = getQuotaNotifications(quota);
+  const notifications = quotaEnabled ? getQuotaNotifications(quota) : [];
   const hasNotifications = !!notifications.length;
   return (
     <Popup
